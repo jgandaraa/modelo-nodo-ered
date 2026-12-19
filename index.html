@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo Nodo de Evaluación de RED</title>
+<meta name="claude:search" content="Instrumento interactivo para evaluar recursos educativos digitales (RED). Tiene seis dimensiones y 18 criterios con cuatro niveles de desempeño; la persona que evalúa marca lo que observa y la página calcula los promedios, la nota de 0 a 5 y la categoría. Diseño limpio de ficha técnica en tonos azul y verde azulado. También se conoce como rúbrica o lista de verificación de calidad de recursos digitales.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+/* Plan: tinta azul marino + verde azulado; ficha técnica con cabecera sobria; panel de resultado fijo a la derecha.
+   Color semántico (categorías y alertas) separado del acento. */
+:root{
+  --ink:#12263A; --ink-2:#3C4E5E; --ink-3:#5F7080;
+  --teal:#0E7C7B; --teal-d:#0A5F5E; --teal-bg:#E3F1F0;
+  --paper:#F5F8F9; --card:#FFFFFF; --line:#D5DEE3; --line-2:#E7EDF0;
+  --good:#1E7A46; --good-bg:#E2F3E9; --ok:#0E7C7B; --ok-bg:#E3F1F0;
+  --warn:#9A6200; --warn-bg:#FBF0D9; --bad:#B4402F; --bad-bg:#FBE6E2; --mid:#B5651D; --mid-bg:#FBE9D8;
+  --shadow:0 1px 2px rgba(18,38,58,.06),0 6px 18px rgba(18,38,58,.06);
+  --f-display:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --f-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#E6EEF3; --ink-2:#B9C7D1; --ink-3:#8FA2B0;
+    --teal:#4FC2BF; --teal-d:#7AD6D3; --teal-bg:#16363A;
+    --paper:#0D1A24; --card:#13232F; --line:#27394A; --line-2:#1E3140;
+    --good:#6FD39A; --good-bg:#14352A; --ok:#4FC2BF; --ok-bg:#16363A;
+    --warn:#F0B64A; --warn-bg:#3A2E12; --bad:#F2917F; --bad-bg:#3E1D19; --mid:#F0A468; --mid-bg:#3B2615;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#E6EEF3; --ink-2:#B9C7D1; --ink-3:#8FA2B0;
+  --teal:#4FC2BF; --teal-d:#7AD6D3; --teal-bg:#16363A;
+  --paper:#0D1A24; --card:#13232F; --line:#27394A; --line-2:#1E3140;
+  --good:#6FD39A; --good-bg:#14352A; --ok:#4FC2BF; --ok-bg:#16363A;
+  --warn:#F0B64A; --warn-bg:#3A2E12; --bad:#F2917F; --bad-bg:#3E1D19; --mid:#F0A468; --mid-bg:#3B2615;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px}
+a{color:var(--teal-d)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:4px}
+/* cabecera */
+.top{background:var(--ink);color:#F2F7F9;padding-block:28px 22px}
+:root[data-theme="dark"] .top{background:#0A141C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .top{background:#0A141C}}
+.top h1{font-family:var(--f-display);font-weight:700;font-size:clamp(1.7rem,4.2vw,2.5rem);line-height:1.12;margin:0 0 8px;text-wrap:balance;letter-spacing:-.01em}
+.top p{margin:0;max-width:64ch;color:#C9D8E0;font-size:1.02rem}
+.top .meta{margin-top:14px;font-size:.88rem;color:#9FB6C3;letter-spacing:.02em}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.nav a{color:#F2F7F9;text-decoration:none;border:1px solid rgba(255,255,255,.28);padding:6px 14px;border-radius:999px;font-size:.92rem;font-weight:600}
+.nav a:hover{background:rgba(255,255,255,.12)}
+/* distribución */
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-block:22px 90px;align-items:start}
+@media (min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 340px;gap:28px;padding-bottom:60px}}
+.side{position:sticky;top:12px;display:none}
+@media (min-width:980px){.side{display:block}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--warn-bg);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--warn);padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:.96rem}
+.banner[hidden]{display:none}
+button.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:8px;border:1px solid var(--teal);background:var(--teal);color:#fff;padding:8px 16px;min-height:40px}
+:root[data-theme="dark"] button.btn{color:#06222A}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.btn{color:#06222A}}
+button.btn.ghost{background:transparent;color:var(--teal-d)}
+button.btn:hover{filter:brightness(1.07)}
+.ident{display:grid;grid-template-columns:1fr;gap:12px;padding:16px;margin-bottom:22px}
+@media (min-width:640px){.ident{grid-template-columns:2fr 1fr 1fr}}
+label.fld{display:flex;flex-direction:column;gap:4px;font-size:.84rem;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+input[type=text],textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%;text-transform:none;letter-spacing:0;font-weight:400;font-size:1rem}
+textarea{resize:vertical;min-height:58px}
+/* dimensión */
+.dim{margin-bottom:34px}
+.dim-h{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:start;margin-bottom:12px}
+.dim-n{font-family:var(--f-display);font-weight:700;font-size:2rem;line-height:1;color:var(--teal);min-width:1.2ch}
+.dim-h h2{margin:0;font-family:var(--f-display);font-size:1.5rem;line-height:1.2;text-wrap:balance}
+.dim-h p{grid-column:2/4;margin:2px 0 0;color:var(--ink-2);max-width:68ch}
+.w{justify-self:end;white-space:nowrap;background:var(--teal-bg);color:var(--teal-d);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums}
+.src{grid-column:2/4;font-size:.84rem;color:var(--ink-3);margin:0}
+.crit{padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.crit.na{opacity:.6}
+.crit-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.cid{font-weight:700;color:var(--teal-d);font-variant-numeric:tabular-nums}
+.crit-h h3{margin:0;font-size:1.08rem;line-height:1.3;flex:1 1 220px}
+.lvlchip{font-size:.82rem;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink-2);white-space:nowrap}
+.lvlchip.l4{background:var(--good-bg);color:var(--good)}
+.lvlchip.l3{background:var(--ok-bg);color:var(--ok)}
+.lvlchip.l2{background:var(--mid-bg);color:var(--mid)}
+.lvlchip.l1{background:var(--bad-bg);color:var(--bad)}
+.review{margin:0 0 10px;color:var(--ink-2);font-size:.97rem}
+.items{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;padding:0;list-style:none}
+.items label{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;cursor:pointer;background:var(--paper)}
+.items label:hover{border-color:var(--teal)}
+.items input{width:20px;height:20px;margin-top:2px;accent-color:var(--teal)}
+.opts{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 10px}
+@media (min-width:700px){.opts{grid-template-columns:1fr 1fr}}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--paper)}
+.opt:hover{border-color:var(--teal)}
+.opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--teal)}
+.opt b{display:block;font-size:.84rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.opt:has(input:checked){border-color:var(--teal);background:var(--teal-bg)}
+.tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:.92rem}
+.tools label.nacb{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--ink-2)}
+.tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
+details.ev{margin-top:10px}
+details.ev summary{cursor:pointer;font-weight:600;color:var(--teal-d);font-size:.92rem}
+details.ev textarea{margin-top:8px}
+/* resultado */
+.res{padding:18px;box-shadow:var(--shadow)}
+.res h2{margin:0 0 10px;font-family:var(--f-display);font-size:1.15rem}
+.nota{display:flex;align-items:baseline;gap:8px}
+.nota big{font-family:var(--f-display);font-weight:700;font-size:3.4rem;line-height:1;font-variant-numeric:tabular-nums}
+.nota span{color:var(--ink-3)}
+.pill{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:999px;font-weight:700;font-size:.98rem;border:1px solid var(--line)}
+.pill.c-Excelente,.pill.c-Muy{background:var(--good-bg);color:var(--good)}
+.pill.c-Bueno{background:var(--ok-bg);color:var(--ok)}
+.pill.c-Regular{background:var(--warn-bg);color:var(--warn)}
+.pill.c-Deficiente{background:var(--mid-bg);color:var(--mid)}
+.pill.c-Insuficiente{background:var(--bad-bg);color:var(--bad)}
+.pill.c-none{background:var(--paper);color:var(--ink-3)}
+.alert{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);border:1px solid var(--line);font-size:.92rem;font-weight:600}
+.alert[hidden]{display:none}
+.prog{margin-top:10px;font-size:.88rem;color:var(--ink-3)}
+table.dt{width:100%;border-collapse:collapse;margin-top:14px;font-size:.92rem;font-variant-numeric:tabular-nums}
+table.dt th{font-size:.76rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);text-align:left;padding:4px 4px;border-bottom:1px solid var(--line)}
+table.dt td{padding:7px 4px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+table.dt td.num,table.dt th.num{text-align:right}
+.bar{height:7px;border-radius:4px;background:var(--line-2);overflow:hidden;min-width:48px}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:4px}
+.bar i.low{background:var(--bad)}
+.copy{margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.copy small{color:var(--ink-3)}
+/* barra móvil */
+.mbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -4px 14px rgba(18,38,58,.12);z-index:5}
+.mbar big{font-family:var(--f-display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+@media (min-width:980px){.mbar{display:none}}
+/* secciones de texto */
+.doc{margin-top:8px;padding:22px 18px}
+.doc h2{font-family:var(--f-display);font-size:1.5rem;margin:0 0 12px}
+.doc h3{font-size:1.05rem;margin:18px 0 6px}
+.doc p,.doc li{max-width:70ch}
+.doc ol{padding-left:1.3em}
+.tw{overflow-x:auto;margin:10px 0}
+.tw table{border-collapse:collapse;min-width:420px;font-variant-numeric:tabular-nums}
+.tw th,.tw td{border:1px solid var(--line);padding:7px 12px;text-align:left;font-size:.95rem}
+.tw th{background:var(--teal-bg);color:var(--ink)}
+.formula{font-family:var(--f-display);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0;overflow-x:auto}
+footer{padding:26px 16px 100px;color:var(--ink-3);font-size:.88rem;text-align:center;max-width:70ch;margin:0 auto}
+@media (min-width:980px){footer{padding-bottom:40px}}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Modelo Nodo de Evaluación de RED</h1>
+    <p>Un instrumento para decidir, con evidencia, si un recurso educativo digital ayuda de verdad a aprender. Seis dimensiones, 18 criterios y una nota de 0 a 5 en la escala de la Universidad de Cartagena.</p>
+    <div class="meta">Actividad 2 · Evaluación de Recursos Educativos Digitales (ERED-101) · Maestría en Recursos Digitales Aplicados a la Educación · Grupo Nodo Digital</div>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#instrumento">Instrumento</a>
+      <a href="#calculo">Cómo se calcula</a>
+      <a href="#uso">Cómo se usa</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <div>
+    <div id="banner" class="banner" role="note">
+      <span>Esta ficha trae un <strong>ejemplo con datos inventados</strong> para mostrar cómo funciona el cálculo.</span>
+      <button class="btn ghost" id="btn-blank" type="button">Empezar en blanco</button>
+    </div>
+
+    <section id="instrumento" aria-label="Instrumento">
+      <div class="card ident">
+        <label class="fld" for="f-recurso">Recurso evaluado<input type="text" id="f-recurso" value="Recurso de ejemplo (datos ficticios)"></label>
+        <label class="fld" for="f-eval">Evaluador<input type="text" id="f-eval" value=""></label>
+        <label class="fld" for="f-fecha">Fecha<input type="text" id="f-fecha" value="" placeholder="dd/mm/aaaa"></label>
+      </div>
+      <div id="dims"></div>
+    </section>
+
+    <section id="calculo" class="card doc" aria-label="Cómo se calcula">
+      <h2>Cómo se calcula</h2>
+      <ol>
+        <li><strong>Nivel de cada criterio.</strong> En los criterios con lista de ítems, el nivel sale de cuántos ítems se cumplen: cuatro, nivel 4; tres, nivel 3; dos, nivel 2; uno o ninguno, nivel 1. En los demás, se elige el nivel que mejor describe lo observado.</li>
+        <li><strong>Promedio por dimensión.</strong> Se promedian los niveles de sus tres criterios. Los criterios marcados «no aplica» quedan fuera.</li>
+        <li><strong>Total ponderado.</strong> Cada promedio se multiplica por el peso de su dimensión y se suman los resultados. Si todos los criterios de una dimensión no aplican, su peso se reparte entre las demás.</li>
+        <li><strong>Nota de 0 a 5.</strong> Se convierte el total a la escala de la Universidad:</li>
+      </ol>
+      <div class="formula">nota = total ponderado × 5 ÷ 4</div>
+      <p>La nota se redondea a un decimal para ubicarla en la escala, que se expresa con un decimal.</p>
+      <h3>Pesos de las dimensiones</h3>
+      <div class="tw"><table><thead><tr><th>Dimensión</th><th>Peso</th></tr></thead><tbody id="tb-pesos"></tbody></table></div>
+      <h3>Qué nota equivale a cada nivel</h3>
+      <div class="tw"><table><thead><tr><th>Nivel</th><th>Equivale a</th><th>Categoría de la Universidad</th></tr></thead><tbody id="tb-niveles"></tbody></table></div>
+      <h3>Categorías de la Universidad de Cartagena</h3>
+      <div class="tw"><table><thead><tr><th>Categoría</th><th>Nota</th></tr></thead><tbody id="tb-cats"></tbody></table></div>
+      <h3>Regla de alerta</h3>
+      <p>Si el promedio de cualquier dimensión es menor que 2, el resultado lleva una alerta de que el recurso debe corregirse, aunque la nota total sea buena. Así un recurso muy atractivo pero con contenido equivocado no pasa sin aviso.</p>
+    </section>
+
+    <section id="uso" class="card doc" aria-label="Cómo se usa">
+      <h2>Cómo se usa</h2>
+      <ol>
+        <li><strong>Preparación.</strong> Se define el recurso, su objetivo y su público, y se eligen dos evaluadores: uno del campo del contenido y otro con criterio técnico o de diseño.</li>
+        <li><strong>Recorrido libre.</strong> Cada evaluador recorre el recurso completo una vez, sin puntuar.</li>
+        <li><strong>Evaluación individual.</strong> Cada uno marca los criterios en esta ficha y anota la evidencia, como un enlace, una captura o una observación. Las muestras son de hasta cinco actividades o pantallas elegidas al azar, con al menos una por sección.</li>
+        <li><strong>Pruebas.</strong> Una persona que no conoce el recurso hace las tareas del criterio 4.2, y se hacen las pruebas técnicas: contraste, conexión lenta simulada, dos navegadores y un celular.</li>
+        <li><strong>Consenso.</strong> Los evaluadores comparan sus resultados. Si una diferencia no se resuelve con la evidencia, se toma el nivel más bajo, por prudencia.</li>
+        <li><strong>Cálculo.</strong> Esta página calcula los promedios, la nota, la categoría y la alerta.</li>
+        <li><strong>Informe.</strong> Se redacta una ficha con el resultado, las fortalezas, lo que se debe mejorar y un plan de ajustes.</li>
+      </ol>
+    </section>
+  </div>
+
+  <aside class="side" aria-label="Resultado">
+    <div class="card res" id="res-side"></div>
+  </aside>
+</main>
+
+<div class="mbar" id="mbar" aria-live="polite"></div>
+
+<footer>
+  Modelo creado por Julio César Gándara Arévalo y Luz Dary Ocampo Ramírez (Nodo Digital). Se apoya en la Unidad 2 del curso (LORI, Reeves, COdA y ECOBA), en COdA versión 1.1, en el Anexo F de la norma UNE 71362:2017 y en WCAG 2.2. Es un perfil de aplicación: ayuda a comprobar aspectos de la calidad de un recurso, pero no la certifica.
+</footer>
+
+<script id="model" type="application/json">{"dims": [{"id": 1, "name": "Calidad pedagógica", "weight": 25, "short": "Qué tan bien el recurso ayuda a aprender lo que dice que enseña: si los objetivos están claros, si las actividades y la evaluación llevan a ellos y si le dice al estudiante cómo va.", "fuentes": "LORI (adecuación de objetivos de aprendizaje), COdA 1 y 3, UNE 71362 Anexo F 1, 3 y 14", "why": "Es la razón de ser de un recurso educativo: si no ayuda a aprender, lo demás pierde sentido. Por eso es la dimensión con mayor peso.", "criteria": [{"id": "1.1", "name": "Objetivos claros y dirigidos al público", "kind": "chk", "review": "Se revisa si el recurso tiene:", "items": ["Objetivos visibles al comienzo.", "Objetivos redactados con verbos que se pueden observar, como identificar o aplicar.", "El público o el nivel al que va dirigido.", "El tiempo estimado o los conocimientos previos que necesita."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}, {"id": "1.2", "name": "Coherencia entre objetivos, actividades y evaluación", "kind": "lvl", "review": "Se toman hasta tres objetivos del recurso y se mira, para cada uno, si hay una actividad que lo trabaja y una forma de evaluar si se logró.", "levels": {"4": "Todos los objetivos revisados tienen actividad y evaluación.", "3": "El 80 % o más de los objetivos revisados los tiene.", "2": "Entre el 40 % y el 79 % de los objetivos revisados los tiene.", "1": "Menos del 40 % de los objetivos revisados los tiene."}}, {"id": "1.3", "name": "Retroalimentación al estudiante", "kind": "chk", "review": "En una muestra de actividades se revisa si:", "items": ["El recurso responde si está bien o mal.", "Explica por qué.", "Orienta qué repasar o cómo mejorar.", "Lo hace en el momento de la actividad."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}, {"id": 2, "name": "Contenido", "weight": 20, "short": "Si lo que dice el recurso es correcto, está al día y le sirve al estudiante de su programa, con ejemplos de su campo, en este caso la salud.", "fuentes": "LORI (calidad de los contenidos), COdA 2, UNE 71362 Anexo F 2", "why": "Un dato equivocado enseña mal, y en salud puede tener consecuencias. Por eso el contenido pesa casi tanto como la pedagogía.", "criteria": [{"id": "2.1", "name": "Rigor y exactitud", "kind": "lvl", "review": "Se toman cinco afirmaciones al azar del recurso, como datos, definiciones o procedimientos, y cada una se contrasta con una fuente confiable: una norma, un libro, un artículo o un sitio oficial.", "levels": {"4": "Las cinco afirmaciones coinciden con su fuente.", "3": "Coinciden cuatro de las cinco, que es el 80 %.", "2": "Coinciden dos o tres de las cinco.", "1": "Coincide una o ninguna."}}, {"id": "2.2", "name": "Actualidad y fuentes verificables", "kind": "chk", "review": "Se revisa si:", "items": ["Dice quién lo elaboró.", "Muestra la fecha de elaboración o de actualización.", "Cita fuentes, y sus enlaces o referencias se pueden abrir y comprobar.", "Los datos y las normas que usa siguen vigentes."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}, {"id": "2.3", "name": "Contexto del campo y nivel del estudiante", "kind": "chk", "review": "Es el criterio donde entra el perfil de aplicación. Se revisa si:", "items": ["Hay ejemplos o casos del campo del programa; en el perfil de salud, de IPS, EPS y calidad.", "Usa bien el vocabulario del campo.", "Explica los términos nuevos, con una profundidad adecuada a la educación superior.", "Hay actividades o casos que piden aplicar lo aprendido en una situación realista."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}, {"id": 3, "name": "Interactividad y motivación", "weight": 15, "short": "Cuánto deja hacer al estudiante y cuánto lo engancha: si responde a lo que hace, si puede elegir su ruta y si le dan ganas de seguir.", "fuentes": "LORI (feedback y adaptabilidad, motivación), COdA 4 y 5, UNE 71362 Anexo F 5 y 6", "why": "Un recurso que el estudiante solo mira enseña menos que uno con el que actúa. La motivación se mide por rasgos del recurso que se pueden ver.", "criteria": [{"id": "3.1", "name": "El recurso responde a lo que hace el estudiante", "kind": "lvl", "review": "Se toman cinco acciones del estudiante que vayan más allá de pasar de página, como hacer clic en una opción, escribir una respuesta, arrastrar un elemento o elegir una alternativa. Para cada una se mira si el recurso responde con un cambio visible o con un mensaje.", "levels": {"4": "Responde a las cinco acciones.", "3": "Responde a cuatro de las cinco.", "2": "Responde a dos o tres de las cinco.", "1": "Responde a una o a ninguna, o el estudiante solo puede pasar de página."}}, {"id": "3.2", "name": "El estudiante puede elegir su ruta y su ritmo", "kind": "chk", "review": "Se revisa si:", "items": ["Puede avanzar, retroceder o ir a cualquier parte sin perder su progreso.", "Puede repetir las actividades.", "Ofrece más de una forma de recorrerlo, como ir directo a un tema o tener ejercicios adicionales.", "Puede pausarlo y retomarlo donde quedó."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}, {"id": "3.3", "name": "Retos y avance visible", "kind": "chk", "review": "Se revisa si:", "items": ["Hay retos o actividades con un propósito claro, y no solo lectura.", "El estudiante ve cuánto ha avanzado, con una barra, un contador o insignias.", "La dificultad crece poco a poco.", "Hay variedad de formatos, como texto, imagen, video, juego o preguntas."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}, {"id": 4, "name": "Usabilidad", "weight": 15, "short": "Si el estudiante lo puede usar sin confundirse ni perder tiempo: entender las instrucciones, moverse y encontrar lo que busca, con un diseño claro.", "fuentes": "LORI (usabilidad, diseño y presentación), COdA 6 y 7, UNE 71362 Anexo F 7, 10 y 11", "why": "Si el estudiante gasta su energía en entender cómo se usa el recurso, le queda menos para aprender. El diseño visual se mide aquí, dentro de la usabilidad.", "criteria": [{"id": "4.1", "name": "Instrucciones claras", "kind": "chk", "review": "Se revisa si:", "items": ["Hay una instrucción de cómo empezar o usar el recurso.", "Cada actividad dice qué debe hacer el estudiante.", "Cada instrucción pide una sola acción a la vez y se entiende sin preguntarle a nadie.", "Hay ayuda a la mano, como una guía, un ícono de ayuda o preguntas frecuentes."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}, {"id": "4.2", "name": "Navegación fácil", "kind": "lvl", "review": "Se le piden a una persona que no conoce el recurso tres tareas: llegar a un tema, volver al inicio y encontrar una actividad concreta. Se mira si las logra sin ayuda y cuántos clics necesita. El corte de tres clics es del grupo, no una norma.", "levels": {"4": "Logra las tres tareas sin ayuda, y cada una en máximo tres clics.", "3": "Logra las tres tareas sin ayuda, pero alguna necesita más de tres clics.", "2": "Logra dos de las tres tareas sin ayuda.", "1": "Logra una o ninguna."}}, {"id": "4.3", "name": "Diseño legible y consistente", "kind": "chk", "review": "Se revisa si:", "items": ["El texto se lee sin hacer zoom, tanto en computador como en celular.", "Los colores, la letra y la ubicación de los botones son los mismos en todas las pantallas.", "Cada pantalla tiene un orden claro, con los títulos diferenciados del texto y con espacios entre los bloques.", "Las imágenes y los efectos aportan al contenido y no tapan ni distraen."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}, {"id": 5, "name": "Accesibilidad", "weight": 15, "short": "Si cualquier estudiante puede usarlo, también con una discapacidad, con internet lento o desde el celular.", "fuentes": "LORI (accesibilidad), COdA 8, UNE 71362 Anexo F 12 y 13, y WCAG 2.2 (W3C, 2023)", "why": "En educación a distancia no todos los estudiantes tienen buena conexión ni el mismo equipo, y algunos necesitan alternativas para ver, oír o moverse por el recurso.", "criteria": [{"id": "5.1", "name": "Alternativas a lo visual y lo sonoro", "kind": "lvl", "review": "Se cuentan las imágenes que aportan información, no las decorativas, y los videos y audios. Se mira cuántos tienen una alternativa: texto alternativo en las imágenes, subtítulos o transcripción en los videos y audios (criterios 1.1.1 y 1.2.2 de WCAG 2.2).", "levels": {"4": "Todos tienen alternativa.", "3": "El 80 % o más tiene alternativa.", "2": "Entre el 40 % y el 79 % tiene alternativa.", "1": "Menos del 40 % tiene alternativa."}}, {"id": "5.2", "name": "Contraste, tamaño de letra y uso con teclado", "kind": "chk", "review": "Se revisa si:", "items": ["El texto tiene contraste suficiente con el fondo: de 4,5 a 1 en texto normal, medido con una herramienta de contraste (WCAG 1.4.3).", "El texto se puede agrandar al 200 % sin perder contenido ni funciones (WCAG 1.4.4).", "Todo se puede usar con el teclado, sin ratón (WCAG 2.1.1).", "Al moverse con el tabulador se ve en qué elemento está el foco (WCAG 2.4.7)."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}, {"id": "5.3", "name": "Uso con internet lento y desde el celular", "kind": "chk", "review": "Se revisa si:", "items": ["Con una conexión lenta simulada en las herramientas de Chrome, la primera pantalla se ve y se puede usar en menos de 10 segundos. El corte de 10 segundos es del grupo.", "En el celular el recurso se adapta a la pantalla, sin tener que desplazarse hacia los lados.", "Los botones y enlaces se pueden tocar con el dedo sin error, con un tamaño mínimo de 24 por 24 píxeles (WCAG 2.5.8).", "No depende de videos pesados: ofrece una versión liviana o una alternativa en texto."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}, {"id": 6, "name": "Funcionalidad técnica", "weight": 10, "short": "Si el recurso funciona bien: abre en distintos navegadores y dispositivos, no se cae y se puede reutilizar o llevar a otra plataforma.", "fuentes": "LORI (reusabilidad, cumplimiento de estándares), COdA 9 y 10, UNE 71362 Anexo F 8 y 9", "why": "Es la base técnica de todo lo demás, pero también lo que más fácil se corrige después, por eso pesa menos que las dimensiones de aprendizaje.", "criteria": [{"id": "6.1", "name": "Funciona en distintos navegadores y dispositivos", "kind": "lvl", "review": "Se hacen tres pruebas: un navegador de computador, otro navegador de computador distinto, como Chrome y Edge o Firefox, y un celular. En cada una se mira si abre y se pueden hacer todas las actividades principales.", "levels": {"4": "Funciona completo en las tres pruebas.", "3": "Funciona completo en dos de las tres pruebas.", "2": "Funciona completo en una de las tres pruebas.", "1": "No funciona completo en ninguna."}}, {"id": "6.2", "name": "Estabilidad", "kind": "lvl", "review": "Se recorre el recurso completo y se cuentan las fallas: enlaces rotos, errores, cierres inesperados o elementos que no cargan. Una falla es grave cuando impide continuar o hace perder el progreso, y menor cuando no impide continuar.", "levels": {"4": "Ninguna falla.", "3": "Hasta dos fallas menores y ninguna grave.", "2": "Tres o más fallas menores, o una grave.", "1": "Dos o más fallas graves."}}, {"id": "6.3", "name": "Reutilización y estándares", "kind": "chk", "review": "Se revisa si:", "items": ["Usa formatos abiertos o muy comunes, como HTML, PDF o MP4, sin pedir software de pago ni instalación especial.", "Trae una ficha descriptiva con título, autor, descripción, palabras clave y fecha.", "Se puede llevar a una plataforma educativa, por enlace, incrustado o con un paquete estándar como SCORM.", "Dice con qué licencia se puede reutilizar, por ejemplo Creative Commons."], "levels": {"4": "Cumple los cuatro ítems.", "3": "Cumple tres de los cuatro ítems.", "2": "Cumple dos de los cuatro ítems.", "1": "Cumple uno o ninguno de los ítems."}}]}], "cats": [["Excelente", 4.5, 5.0], ["Muy bueno", 4.0, 4.4], ["Bueno", 3.5, 3.9], ["Regular", 3.0, 3.4], ["Deficiente", 2.0, 2.9], ["Insuficiente", 0.0, 1.9]], "example": {"1.1": {"checked": [0, 1, 2, 3]}, "1.2": {"level": 3}, "1.3": {"checked": [0, 1]}, "2.1": {"level": 3}, "2.2": {"checked": [0, 1, 2]}, "2.3": {"checked": [0, 1, 2, 3]}, "3.1": {"level": 3}, "3.2": {"checked": [0, 1]}, "3.3": {"checked": [0, 1, 3]}, "4.1": {"checked": [0, 1, 2, 3]}, "4.2": {"level": 3}, "4.3": {"checked": [0, 1, 2]}, "5.1": {"level": 2}, "5.2": {"checked": [0, 3]}, "5.3": {"checked": [0, 1, 2]}, "6.1": {"level": 4}, "6.2": {"level": 3}, "6.3": {"checked": [0, 1]}}}</script>
+<script>
+(function(){
+  var M = JSON.parse(document.getElementById('model').textContent);
+  var DIMS = M.dims, CATS = M.cats, EX = M.example;
+  var LEVELN = {4:'Excelente',3:'Bueno',2:'Deficiente',1:'Insuficiente'};
+  var LEVELV = {4:'5,0',3:'3,75',2:'2,5',1:'1,25'};
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function fmt(n,d){return (n==null)?'—':n.toFixed(d).replace('.',',');}
+  var html='';
+  DIMS.forEach(function(d){
+    html+='<section class="dim" aria-labelledby="dh'+d.id+'"><div class="dim-h"><div class="dim-n" aria-hidden="true">'+d.id+'</div><h2 id="dh'+d.id+'">'+esc(d.name)+'</h2><span class="w">Peso '+d.weight+' %</span><p>'+esc(d.short)+'</p><p class="src">Se apoya en: '+esc(d.fuentes)+'.</p></div>';
+    d.criteria.forEach(function(c){
+      var ex = EX[c.id];
+      html+='<div class="card crit" id="crit-'+c.id+'" data-c="'+c.id+'"><div class="crit-h"><span class="cid">'+c.id+'</span><h3>'+esc(c.name)+'</h3><span class="lvlchip" id="chip-'+c.id+'">Sin responder</span></div><p class="review">'+esc(c.review)+'</p>';
+      if(c.kind==='chk'){
+        html+='<ul class="items">';
+        c.items.forEach(function(it,i){
+          var on = ex && ex.checked && ex.checked.indexOf(i)>=0;
+          html+='<li><label><input type="checkbox" id="k-'+c.id+'-'+i+'" data-c="'+c.id+'" data-k="chk"'+(on?' checked':'')+'><span>'+esc(it)+'</span></label></li>';
+        });
+        html+='</ul>';
+        html+='<div class="tools"><label class="nacb"><input type="checkbox" id="rv-'+c.id+'" data-c="'+c.id+'" data-k="rv"'+(ex?' checked':'')+'> Criterio revisado <span style="color:var(--ink-3)">(se marca solo al tocar un ítem; márcalo tú si no se cumple ninguno)</span></label></div>';
+      } else {
+        html+='<div class="opts" role="radiogroup" aria-label="Nivel del criterio '+c.id+'">';
+        [4,3,2,1].forEach(function(l){
+          var on = ex && ex.level===l;
+          html+='<label class="opt"><input type="radio" name="r-'+c.id+'" id="r-'+c.id+'-'+l+'" value="'+l+'" data-c="'+c.id+'" data-k="lvl"'+(on?' checked':'')+'><span><b>Nivel '+l+' · '+LEVELN[l]+'</b>'+esc(c.levels[l])+'</span></label>';
+        });
+        html+='</div>';
+      }
+      html+='<div class="tools"><label class="nacb"><input type="checkbox" id="na-'+c.id+'" data-c="'+c.id+'" data-k="na"> No aplica a este recurso</label></div>';
+      html+='<details class="ev"><summary>Evidencia y observaciones</summary><textarea id="ev-'+c.id+'" rows="2" placeholder="Enlace, captura u observación que respalda el nivel"></textarea></details>';
+      html+='</div>';
+    });
+    html+='</section>';
+  });
+  document.getElementById('dims').innerHTML=html;
+
+  // tablas de apoyo
+  document.getElementById('tb-pesos').innerHTML=DIMS.map(function(d){return '<tr><td>'+d.id+'. '+esc(d.name)+'</td><td>'+d.weight+' %</td></tr>';}).join('');
+  document.getElementById('tb-niveles').innerHTML=[4,3,2,1].map(function(l){return '<tr><td>Nivel '+l+'</td><td>'+LEVELV[l]+'</td><td>'+LEVELN[l]+'</td></tr>';}).join('');
+  document.getElementById('tb-cats').innerHTML=CATS.map(function(c){return '<tr><td>'+c[0]+'</td><td>'+(c[0]==='Insuficiente'?'menos de 2,0':fmt(c[1],1)+' a '+fmt(c[2],1))+'</td></tr>';}).join('');
+
+  function category(nota){
+    var n=Math.round(nota*10+1e-9)/10;
+    for(var i=0;i<CATS.length;i++){ if(n>=CATS[i][1]-1e-9) return CATS[i][0]; }
+    return 'Insuficiente';
+  }
+  function levelOf(c){
+    var na=document.getElementById('na-'+c.id);
+    if(na && na.checked) return {na:true,lvl:null};
+    if(c.kind==='chk'){
+      var n=0; c.items.forEach(function(_,i){ if(document.getElementById('k-'+c.id+'-'+i).checked) n++; });
+      if(!document.getElementById('rv-'+c.id).checked && n===0) return {na:false,lvl:null};
+      return {na:false,lvl:(n>=4?4:(n===3?3:(n===2?2:1))),count:n};
+    }
+    var sel=null; [4,3,2,1].forEach(function(l){ if(document.getElementById('r-'+c.id+'-'+l).checked) sel=l; });
+    return {na:false,lvl:sel};
+  }
+  function compute(){
+    var rows=[], A=0, W=0, answered=0, total=0, alerts=[];
+    DIMS.forEach(function(d){
+      var vals=[];
+      d.criteria.forEach(function(c){
+        total++;
+        var r=levelOf(c);
+        var chip=document.getElementById('chip-'+c.id), card=document.getElementById('crit-'+c.id);
+        card.classList.toggle('na', r.na);
+        if(r.na){ chip.textContent='No aplica'; chip.className='lvlchip'; answered++; }
+        else if(r.lvl==null){ chip.textContent='Sin responder'; chip.className='lvlchip'; }
+        else { answered++; vals.push(r.lvl);
+          chip.textContent='Nivel '+r.lvl+' · '+LEVELN[r.lvl]+(c.kind==='chk'?' · '+r.count+' de 4 ítems':'');
+          chip.className='lvlchip l'+r.lvl; }
+      });
+      var avg = vals.length ? vals.reduce(function(a,b){return a+b;},0)/vals.length : null;
+      rows.push({d:d,avg:avg});
+      if(avg!=null){ A+=d.weight/100*avg; W+=d.weight/100; if(avg<2) alerts.push(d.name); }
+    });
+    var tot = W>0 ? A/W : null;
+    var nota = tot!=null ? tot*5/4 : null;
+    return {rows:rows,tot:tot,nota:nota,cat:(nota!=null?category(nota):null),alerts:alerts,answered:answered,total:total};
+  }
+  function pillClass(cat){ return cat? 'c-'+cat.split(' ')[0] : 'c-none'; }
+  function render(){
+    var r=compute();
+    var notaTxt = r.nota!=null ? fmt(Math.round(r.nota*10+1e-9)/10,1) : '—';
+    var side='<h2>Resultado</h2><div class="nota"><big>'+notaTxt+'</big><span>de 5,0</span></div><span class="pill '+pillClass(r.cat)+'">'+(r.cat||'Sin datos')+'</span>';
+    side+='<div class="alert" id="alert-box" '+(r.alerts.length?'':'hidden')+'>Alerta: '+esc(r.alerts.join(', '))+' con promedio menor que 2. Debe corregirse aunque la nota total sea buena.</div>';
+    side+='<div class="prog">'+r.answered+' de '+r.total+' criterios respondidos'+(r.answered<r.total?'. Resultado parcial.':'.')+'</div>';
+    side+='<table class="dt"><thead><tr><th>Dimensión</th><th class="num">Prom.</th><th class="num">Peso</th><th></th></tr></thead><tbody>';
+    r.rows.forEach(function(x){
+      var pct = x.avg!=null ? Math.max(0,Math.min(100,(x.avg-1)/3*100)) : 0;
+      side+='<tr><td>'+x.d.id+'. '+esc(x.d.name)+'</td><td class="num">'+fmt(x.avg,2)+'</td><td class="num">'+x.d.weight+' %</td><td><div class="bar" title="Escala de 1 a 4"><i class="'+(x.avg!=null&&x.avg<2?'low':'')+'" style="width:'+pct+'%"></i></div></td></tr>';
+    });
+    side+='</tbody></table>';
+    side+='<div class="prog">Total ponderado: '+fmt(r.tot,2)+' de 4,00</div>';
+    side+='<div class="copy"><button class="btn" type="button" id="btn-copy">Copiar resumen</button><small id="copy-msg" role="status"></small></div>';
+    document.getElementById('res-side').innerHTML=side;
+    document.getElementById('mbar').innerHTML='<div><big>'+notaTxt+'</big> <span style="color:var(--ink-3)">de 5,0</span></div><span class="pill '+pillClass(r.cat)+'" style="margin:0">'+(r.cat||'Sin datos')+(r.alerts.length?' · alerta':'')+'</span>';
+    var b=document.getElementById('btn-copy');
+    b.addEventListener('click',function(){
+      var t='Modelo Nodo de Evaluación de RED\nRecurso: '+document.getElementById('f-recurso').value+'\nEvaluador: '+document.getElementById('f-eval').value+'\nFecha: '+document.getElementById('f-fecha').value+'\n\n';
+      r.rows.forEach(function(x){ t+=x.d.id+'. '+x.d.name+' (peso '+x.d.weight+' %): '+fmt(x.avg,2)+'\n'; });
+      t+='\nTotal ponderado: '+fmt(r.tot,2)+' de 4,00\nNota: '+notaTxt+' de 5,0 · '+(r.cat||'Sin datos')+'\n';
+      if(r.alerts.length) t+='Alerta: '+r.alerts.join(', ')+'\n';
+      t+='Criterios respondidos: '+r.answered+' de '+r.total+'\n';
+      var m=document.getElementById('copy-msg');
+      try{ navigator.clipboard.writeText(t).then(function(){m.textContent='Resumen copiado.';},function(){m.textContent='No se pudo copiar. Selecciona el texto del panel.';}); }
+      catch(e){ m.textContent='No se pudo copiar. Selecciona el texto del panel.'; }
+    });
+  }
+  // eventos
+  document.getElementById('dims').addEventListener('change',function(e){
+    if(e.target && e.target.dataset && e.target.dataset.c){
+      if(e.target.dataset.k==='chk'){ var rv=document.getElementById('rv-'+e.target.dataset.c); if(rv) rv.checked=true; }
+      render();
+    }
+  });
+  document.getElementById('btn-blank').addEventListener('click',function(){
+    document.querySelectorAll('#dims input[type=checkbox], #dims input[type=radio]').forEach(function(i){ i.checked=false; });
+    document.querySelectorAll('#dims textarea').forEach(function(t){ t.value=''; });
+    document.getElementById('f-recurso').value='';
+    document.getElementById('banner').hidden=true;
+    render();
+  });
+  render();
+  window.__nodoCompute = compute;
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
